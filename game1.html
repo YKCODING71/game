@@ -3,30 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Retro Physical Board Memory Match</title>
+    <title>Physical Computing Memory Match</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-    <!-- MediaPipe Hands SDK -->
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
     <style>
-        :root {
-            --neon-cyan: #00f2ff;
-            --neon-pink: #ff00de;
-            --neon-green: #39ff14;
-        }
-
         body {
-            background-color: #050110;
-            color: var(--neon-cyan);
+            background-color: #050a14;
+            color: #00ffcc;
             font-family: 'Press Start 2P', cursive;
-            margin: 0;
             overflow: hidden;
             touch-action: none;
         }
 
         .neon-text {
-            text-shadow: 0 0 5px var(--neon-cyan), 0 0 10px var(--neon-cyan);
+            text-shadow: 0 0 5px #00ffcc, 0 0 10px #00ffcc;
         }
 
         /* Video Feed Stylings */
@@ -36,13 +28,14 @@
             right: 20px;
             width: 180px;
             height: 135px;
-            border: 2px solid var(--neon-pink);
-            box-shadow: 0 0 15px var(--neon-pink);
+            border: 2px solid #00ffcc;
+            box-shadow: 0 0 15px rgba(0, 255, 204, 0.3);
             z-index: 100;
             background: #000;
-            border-radius: 15px;
+            border-radius: 12px;
             overflow: hidden;
             transform: scaleX(-1); /* Mirror view */
+            display: none; /* Initially hidden */
         }
 
         #input-video {
@@ -54,14 +47,14 @@
         /* Virtual AI Cursor */
         #cursor {
             position: fixed;
-            width: 25px;
-            height: 25px;
-            background: rgba(255, 0, 222, 0.5);
+            width: 24px;
+            height: 24px;
+            background: rgba(0, 255, 204, 0.4);
             border: 2px solid #fff;
             border-radius: 50%;
             pointer-events: none;
             z-index: 9999;
-            box-shadow: 0 0 15px var(--neon-pink);
+            box-shadow: 0 0 10px #00ffcc;
             transform: translate(-50%, -50%);
             display: none;
         }
@@ -69,8 +62,8 @@
         /* Circular Card System */
         .card {
             perspective: 1000px;
-            width: 95px;
-            height: 95px;
+            height: 100px;
+            width: 100px;
             cursor: pointer;
         }
 
@@ -78,8 +71,7 @@
             position: relative;
             width: 100%;
             height: 100%;
-            text-align: center;
-            transition: transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
             transform-style: preserve-3d;
         }
 
@@ -96,28 +88,29 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            border-radius: 50%; /* Circle shape */
+            border-radius: 50%;
+            text-align: center;
         }
 
         .card-front {
-            background: linear-gradient(135deg, #1a0b2e 0%, #050110 100%);
-            border: 3px solid var(--neon-cyan);
-            box-shadow: 0 0 10px var(--neon-cyan);
-            color: var(--neon-cyan);
+            background: radial-gradient(circle, #1a2a44 0%, #050a14 100%);
+            border: 3px solid #00ffcc;
+            box-shadow: 0 0 10px rgba(0, 255, 204, 0.5);
+            color: #00ffcc;
             font-size: 1.5rem;
         }
 
         .card-back {
             background: #ffffff;
-            border: 3px solid var(--neon-pink);
-            box-shadow: 0 0 15px var(--neon-pink);
+            border: 3px solid #ff00ff;
+            box-shadow: 0 0 15px rgba(255, 0, 255, 0.5);
             transform: rotateY(180deg);
-            color: #050110;
+            color: #050a14;
         }
 
         .board-icon {
             font-size: 24px;
-            margin-bottom: 5px;
+            margin-bottom: 4px;
         }
 
         .board-name {
@@ -126,129 +119,139 @@
         }
 
         .card.hovered {
-            transform: scale(1.1);
-            filter: brightness(1.3);
+            transform: scale(1.15);
+            z-index: 10;
         }
 
         #game-grid {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
             gap: 20px;
-            max-width: 460px;
+            max-width: 480px;
             margin: 0 auto;
+            opacity: 0.3; /* Lock before start */
+            pointer-events: none;
+        }
+
+        #game-grid.active {
+            opacity: 1;
+            pointer-events: auto;
         }
 
         .btn-retro {
-            background-color: var(--neon-pink);
+            background-color: #ff00ff;
             color: white;
             padding: 12px 24px;
-            border-radius: 5px;
-            box-shadow: 4px 4px 0px var(--neon-cyan);
+            border-radius: 4px;
+            box-shadow: 4px 4px 0px #00ffcc;
             transition: 0.1s;
-            font-size: 10px;
+            cursor: pointer;
         }
 
-        .btn-retro:hover {
+        .btn-retro:active {
             transform: translate(2px, 2px);
-            box-shadow: 2px 2px 0px var(--neon-cyan);
+            box-shadow: 2px 2px 0px #00ffcc;
         }
 
-        /* Overlays */
-        #loading-overlay, #error-overlay {
+        /* Overlay Systems */
+        #start-overlay, #camera-error, #loading-overlay {
             position: fixed;
             inset: 0;
-            background: #050110;
-            z-index: 500;
+            background: rgba(5, 10, 20, 0.98);
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
+            z-index: 1000;
             text-align: center;
             padding: 20px;
         }
 
-        #error-overlay { display: none; }
+        #camera-error, #loading-overlay { display: none; }
     </style>
 </head>
 <body class="flex flex-col items-center justify-center min-h-screen p-4">
 
-    <!-- AI Loading State -->
+    <!-- Start & Permission Overlay -->
+    <div id="start-overlay">
+        <h1 class="text-xl neon-text mb-8">HARDWARE MATCH</h1>
+        <p class="text-[10px] leading-loose mb-10 max-w-md">
+            이 게임은 인공지능 핸드 트래킹을 사용합니다.<br>
+            카메라를 활성화하고 손가락으로 카드를 조작하세요.
+        </p>
+        <button id="auth-camera-btn" class="btn-retro text-[10px]">카메라 활성화 및 시작</button>
+    </div>
+
+    <!-- Loading State -->
     <div id="loading-overlay">
         <div class="neon-text text-xl mb-6">BOOTING AI...</div>
-        <div class="text-[10px]">카메라를 준비하고 있습니다</div>
+        <div class="text-[8px]">모델을 로드하는 중입니다</div>
     </div>
 
     <!-- Error State -->
-    <div id="error-overlay">
-        <h2 class="text-red-500 text-2xl mb-6">SYSTEM ERROR</h2>
-        <p class="text-[10px] leading-relaxed mb-8">
-            카메라 권한이 거부되었습니다.<br><br>
-            주소창 옆 [자물쇠] 아이콘을 클릭하여<br>
-            카메라를 '허용'으로 설정한 뒤<br>
-            새로고침을 눌러주세요.
+    <div id="camera-error">
+        <h2 class="text-red-500 text-xl mb-6">ACCESS DENIED</h2>
+        <p class="text-[10px] leading-loose mb-8">
+            카메라 접근이 거부되었거나 장치를 찾을 수 없습니다.<br>
+            브라우저 설정에서 권한을 허용해 주세요.
         </p>
-        <button onclick="location.reload()" class="btn-retro">REBOOT SYSTEM</button>
+        <button onclick="location.reload()" class="btn-retro text-[10px]">다시 시도</button>
     </div>
 
     <div id="cursor"></div>
 
-    <!-- Hidden Mirror Video -->
     <div id="video-container">
         <video id="input-video" playsinline></video>
     </div>
 
-    <header class="text-center mb-10">
-        <h1 class="text-xl md:text-2xl neon-text mb-6">PHYSICAL BOARD MATCH</h1>
+    <div class="text-center mb-10">
+        <h1 class="text-xl md:text-2xl neon-text mb-4">HARDWARE MATCH</h1>
         <div class="flex justify-center gap-10 text-[10px]">
             <div>SCORE: <span id="score">0</span></div>
             <div>MOVES: <span id="moves">0</span></div>
         </div>
-        <p class="text-[8px] mt-4 text-pink-500">검지 손가락을 카드 위에 올려 1초간 대기하세요</p>
-    </header>
+    </div>
 
-    <main id="game-grid"></main>
+    <div id="game-grid"></div>
 
-    <footer class="mt-12">
-        <button id="reset-btn" class="btn-retro">HARD RESET</button>
-    </footer>
+    <button id="reset-btn" class="btn-retro mt-12 text-[10px]">SYSTEM REBOOT</button>
 
-    <!-- Success Modal -->
-    <div id="win-message" class="fixed inset-0 bg-black bg-opacity-95 hidden flex-col items-center justify-center z-[1000]">
-        <h2 class="text-2xl neon-text mb-6">MISSION COMPLETE!</h2>
-        <div class="text-[10px] mb-10 space-y-2">
-            <p>최종 점수: <span id="final-score">0</span></p>
-            <p>시도 횟수: <span id="final-moves">0</span></p>
-        </div>
+    <div id="win-message" class="fixed inset-0 bg-black bg-opacity-90 hidden flex-col items-center justify-center z-[500]">
+        <h2 class="text-2xl neon-text mb-6">BUILD SUCCESSFUL!</h2>
+        <p class="mb-10 text-[10px]">FINAL MOVES: <span id="final-moves">0</span></p>
         <button onclick="resetGame()" class="btn-retro">PLAY AGAIN</button>
     </div>
 
     <script>
-        const hardwareBoards = [
-            { icon: '♾️', name: 'UNO' },      // 아두이노 우노
-            { icon: '🍓', name: 'PI 5' },     // 라즈베리 파이 5
-            { icon: '✈️', name: 'JETSON' },   // 젯슨 나노
-            { icon: '📶', name: 'ESP32' },    // ESP32
-            { icon: '📟', name: 'm:bit' },    // 마이크로비트
-            { icon: '🔌', name: 'PICO' },     // 라즈베리 파이 피코
-            { icon: '🤖', name: 'ROS2' },     // ROS2 보드
-            { icon: '💠', name: 'STM32' }     // STM32
+        const boards = [
+            { icon: '♾️', name: 'UNO' },
+            { icon: '🍓', name: 'PI 5' },
+            { icon: '✈️', name: 'JETSON' },
+            { icon: '📶', name: 'ESP32' },
+            { icon: '📟', name: 'm:bit' },
+            { icon: '🔌', name: 'PICO' },
+            { icon: '🤖', name: 'ROS' },
+            { icon: '🔋', name: 'Li-Po' }
         ];
 
-        let cardsData = [...hardwareBoards, ...hardwareBoards];
+        let cardsData = [...boards, ...boards];
         let flippedCards = [];
         let matchedCount = 0;
         let moves = 0;
         let score = 0;
         let isLock = false;
-       
+        
         const grid = document.getElementById('game-grid');
         const movesDisplay = document.getElementById('moves');
         const scoreDisplay = document.getElementById('score');
         const winMessage = document.getElementById('win-message');
+        const finalMoves = document.getElementById('final-moves');
         const cursor = document.getElementById('cursor');
         const videoElement = document.getElementById('input-video');
+        const startOverlay = document.getElementById('start-overlay');
         const loadingOverlay = document.getElementById('loading-overlay');
-        const errorOverlay = document.getElementById('error-overlay');
+        const cameraError = document.getElementById('camera-error');
+        const videoContainer = document.getElementById('video-container');
 
         // Game Core Functions
         function shuffle(array) {
@@ -268,6 +271,8 @@
                 </div>
             `;
             card.dataset.name = item.name;
+            // Support both touch/mouse and AI
+            card.addEventListener('click', () => flipCard(card));
             return card;
         }
 
@@ -292,7 +297,7 @@
             if (isMatch) {
                 card1.classList.add('matched');
                 card2.classList.add('matched');
-                score += 25;
+                score += 20;
                 scoreDisplay.textContent = score;
                 matchedCount += 2;
                 flippedCards = [];
@@ -309,8 +314,7 @@
         }
 
         function showWinMessage() {
-            document.getElementById('final-score').textContent = score;
-            document.getElementById('final-moves').textContent = moves;
+            finalMoves.textContent = moves;
             winMessage.classList.replace('hidden', 'flex');
         }
 
@@ -324,12 +328,12 @@
             movesDisplay.textContent = '0';
             scoreDisplay.textContent = '0';
             winMessage.classList.replace('flex', 'hidden');
-           
+            
             const shuffled = shuffle([...cardsData]);
             shuffled.forEach(item => grid.appendChild(createCard(item)));
         }
 
-        // MediaPipe Hands Integration
+        // MediaPipe Hands Control
         const hands = new Hands({
             locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
         });
@@ -337,51 +341,49 @@
         hands.setOptions({
             maxNumHands: 1,
             modelComplexity: 1,
-            minDetectionConfidence: 0.8,
-            minTrackingConfidence: 0.8
+            minDetectionConfidence: 0.7,
+            minTrackingConfidence: 0.7
         });
 
-        let currentHoverCard = null;
-        let hoverTime = 0;
-        const SELECT_THRESHOLD = 900; // 0.9 seconds stay to select
+        let lastHoveredCard = null;
+        let hoverStartTime = 0;
+        const HOVER_DELAY = 700; 
 
         function onResults(results) {
             loadingOverlay.style.display = 'none';
+            grid.classList.add('active');
 
             if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
                 const landmarks = results.multiHandLandmarks[0];
-                const indexTip = landmarks[8]; // Index Finger Tip
+                const indexFinger = landmarks[8]; 
 
-                // Mirror conversion
-                const x = (1 - indexTip.x) * window.innerWidth;
-                const y = indexTip.y * window.innerHeight;
+                const x = (1 - indexFinger.x) * window.innerWidth;
+                const y = indexFinger.y * window.innerHeight;
 
                 cursor.style.display = 'block';
                 cursor.style.left = `${x}px`;
                 cursor.style.top = `${y}px`;
 
-                // Pointer Detection
-                const el = document.elementFromPoint(x, y);
-                const card = el?.closest('.card');
+                const element = document.elementFromPoint(x, y);
+                const card = element?.closest('.card');
 
                 if (card && !card.classList.contains('flipped') && !card.classList.contains('matched')) {
-                    if (currentHoverCard !== card) {
-                        if (currentHoverCard) currentHoverCard.classList.remove('hovered');
-                        currentHoverCard = card;
+                    if (lastHoveredCard !== card) {
+                        if (lastHoveredCard) lastHoveredCard.classList.remove('hovered');
+                        lastHoveredCard = card;
                         card.classList.add('hovered');
-                        hoverTime = Date.now();
+                        hoverStartTime = Date.now();
                     } else {
-                        // Progress bar-like logic could be here, but simple delay for now
-                        if (Date.now() - hoverTime > SELECT_THRESHOLD) {
+                        if (Date.now() - hoverStartTime > HOVER_DELAY) {
                             flipCard(card);
                             card.classList.remove('hovered');
-                            currentHoverCard = null;
+                            lastHoveredCard = null;
                         }
                     }
                 } else {
-                    if (currentHoverCard) {
-                        currentHoverCard.classList.remove('hovered');
-                        currentHoverCard = null;
+                    if (lastHoveredCard) {
+                        lastHoveredCard.classList.remove('hovered');
+                        lastHoveredCard = null;
                     }
                 }
             } else {
@@ -391,8 +393,11 @@
 
         hands.onResults(onResults);
 
-        // Initialize Camera
-        async function startApp() {
+        // Camera Activation Function
+        async function startSystem() {
+            startOverlay.style.display = 'none';
+            loadingOverlay.style.display = 'flex';
+            
             try {
                 const camera = new Camera(videoElement, {
                     onFrame: async () => {
@@ -402,20 +407,21 @@
                     height: 480
                 });
                 await camera.start();
+                videoContainer.style.display = 'block';
             } catch (err) {
                 console.error(err);
                 loadingOverlay.style.display = 'none';
-                errorOverlay.style.display = 'flex';
+                cameraError.style.display = 'flex';
             }
         }
 
+        // Event Listeners
+        document.getElementById('auth-camera-btn').addEventListener('click', startSystem);
         document.getElementById('reset-btn').addEventListener('click', resetGame);
-       
+        
         window.onload = () => {
             resetGame();
-            startApp();
         };
     </script>
 </body>
 </html>
-
